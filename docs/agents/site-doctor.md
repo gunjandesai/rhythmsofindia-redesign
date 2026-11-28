@@ -22,7 +22,7 @@ The **Site rules** section at the end is specific to this repository and overrid
 5. **Small and reversible.** At most about 10 files. Prefer improving existing pages over adding new ones. At
    most one new page per PR, and only if the data clearly shows demand that the site doesn't cover.
 6. **Validate.** The validation command in the Site rules must pass before you open the PR.
-7. **Never merge, approve, or mark your own PR ready.** Open it as a draft or a normal PR; the owner merges.
+7. **Never merge, approve, or mark your own PR ready.** Open it as a draft or a normal PR; the owner merges. The one exception is automated: a workflow (`.github/workflows/auto-merge-site-doctor-log.yml`) auto-merges a PR whose only changed file is `docs/agents/site-doctor-log.md`. Any PR touching other files is merged by hand.
 8. Never put secrets, tokens or personal data in commits, PR bodies or the log.
 
 ## Each run

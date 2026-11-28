@@ -1,0 +1,40 @@
+name: Auto-merge site-doctor log-only PRs
+
+# Enables auto-merge ONLY for same-repo PRs from a site-doctor/* branch whose
+# changed files are exactly docs/agents/site-doctor-log.md. Such a PR cannot
+# change the live site. Any other site-doctor PR is left for a human.
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review]
+    branches: [master]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  auto-merge:
+    if: >-
+      startsWith(github.head_ref, 'site-doctor/') &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - name: Enable auto-merge if the only changed file is the log
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          files=$(gh api "repos/$REPO/pulls/$PR/files" --paginate --jq '.[].filename')
+          echo "Changed files:"; echo "$files"
+          if [ "$files" != "docs/agents/site-doctor-log.md" ]; then
+            echo "Not log-only; leaving for human review."
+            exit 0
+          fi
+          # Draft PRs cannot be auto-merged.
+          if [ "$(gh pr view "$PR" --repo "$REPO" --json isDraft --jq .isDraft)" = "true" ]; then
+            gh pr ready "$PR" --repo "$REPO"
+          fi
+          gh pr merge "$PR" --repo "$REPO" --auto --merge
