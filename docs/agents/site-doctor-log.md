@@ -21,3 +21,13 @@
 ## 2026-11-28 (Search Console failure check added)
 - Added `.github/gsc-status.mjs` and made Search Console failures the weekly priority.
 - Status: sitemap.xml has 0 errors, 0 warnings (last downloaded 2026-11-24). URL Inspection on all 12 sitemap URLs: all PASS, submitted and indexed, robots allowed, fetch successful, Google canonical matches. Rich results PASS where reported. No failures.
+
+## 2026-11-28 (evening re-run)
+- Health: all 22 checks passed (13/13 pages, 12 sitemap pages, 3/3 redirects, TLS, crawler files).
+- Search Console: no failures. Sitemap 0 errors / 0 warnings. URL Inspection of all 12 sitemap URLs: PASS, indexed, robots allowed, canonical matches. The permission problem from earlier today is resolved. Query report works but has no data in the last 28 days, so it covers 2025-08-02 to 2026-11-25 (stale): 389 clicks, 9053 impressions, 33 pages. Query-driven changes are not wanted, so none were made.
+- PageSpeed Insights (mobile): / perf 96, a11y 91, SEO 100; /timetable.html perf 81, a11y 94, SEO 100; /studio/membership/ perf 83, a11y 93, SEO 100. The quota problem is resolved.
+- AI visibility (2 themes: Seattle/Bellevue/Redmond Bhangra, kids Bhangra): rhythmsofindia.com cited 0/2 by URL. Third-party listings (MapQuest, localgymsandfitness, Seattle Mag) cite Rhythms of India and say it is Seattle-area specialist for Bhangra/Giddha, with kids 7-12 and 13+ classes. Competitors: Rangeela Dance Company, ABC Dance Center (Renton), Live2Dance.
+- Needs a human: third-party listings disagree on whether the studio is in Bellevue or Redmond. Owner should check the listings (MapQuest, localgymsandfitness, Google Business Profile) match the address on the site.
+- Outbound links: not re-checked (no edits to those files).
+- Changes: none.
+- Ideas: add a short "kids classes by age" answer block on the timetable page if the age groups (7-12, 13+) are confirmed on-site; fix the stale listing locations; revisit the low-CTR /events.html and /studio/membership/ titles only if the owner wants CTR work.
