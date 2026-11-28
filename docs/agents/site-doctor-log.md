@@ -17,3 +17,7 @@
 - Outbound links: not re-checked (no edits to those files; 49 clean last week).
 - Changes: none (no query data to justify edits).
 - Ideas: fix GSC permission and PSI quota so real striking-distance queries can drive changes; if the studio does perform at weddings/events, the owner should confirm so a short section can be added; consider an "adult beginners welcome" line on the timetable/registration pages if the facts are confirmed.
+
+## 2026-11-28 (Search Console failure check added)
+- Added `.github/gsc-status.mjs` and made Search Console failures the weekly priority.
+- Status: sitemap.xml has 0 errors, 0 warnings (last downloaded 2026-11-24). URL Inspection on all 12 sitemap URLs: all PASS, submitted and indexed, robots allowed, fetch successful, Google canonical matches. Rich results PASS where reported. No failures.
