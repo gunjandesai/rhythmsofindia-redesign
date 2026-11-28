@@ -34,7 +34,8 @@ repeat that change. Don't change a page that an earlier run changed less than 4 
 
 ### 2. Measure
 - `node .github/site-health.mjs`: availability, redirects, TLS, robots, sitemap, every sitemap page.
-- `node .github/gsc-report.mjs`: Search Console opportunities. It skips cleanly if `GSC_SERVICE_ACCOUNT_JSON` is
+- `GSC_SITE=sc-domain:rhythmsofindia.com node .github/gsc-status.mjs`: **Search Console failures** (the owner's priority): sitemap errors/warnings and URL Inspection of every sitemap URL (not indexed, blocked by robots, fetch errors, wrong canonical, failing structured data). Exit code 1 means failures; its FAILURES section lists them. If it errors on permissions, that is itself a failure: report it under "Needs a human".
+- `node .github/gsc-report.mjs`: Search Console query opportunities. Low priority; the owner does not want query-driven changes. Run it for the metrics only. It skips cleanly if `GSC_SERVICE_ACCOUNT_JSON` is
   not set (set `GSC_SITE` to `sc-domain:rhythmsofindia.com`); say in the PR body when it was skipped.
 - **PageSpeed Insights** for the homepage and 2 other important pages, mobile:
   `curl -s "https://www.googleapis.com/pagespeedonline/v5/runPagespeed?url=<URL>&strategy=mobile&category=performance&category=seo&category=accessibility&key=$PAGESPEED_API_KEY"`
@@ -48,9 +49,8 @@ repeat that change. Don't change a page that an earlier run changed less than 4 
 ### 3. Decide
 Rank candidate changes by expected impact on real visitors, highest first:
 1. Anything failing in site-health (if it's outside your paths, it goes under "Needs a human").
-2. Search Console striking-distance queries (position 5-40): work the exact query into that page's title,
-   headings, description or FAQ, and link to the page from related pages.
-3. Low click-through pages: rewrite the title (60 characters or fewer) and meta description (140-160 characters).
+2. Search Console failures from `gsc-status.mjs`: fix the cause when it is inside your allowed paths (e.g. canonical or meta robots tags, broken structured data, sitemap entries, internal links to a page that isn't indexed); otherwise list it under "Needs a human". If a fix can't be confirmed until Google recrawls, say so in the PR body. Query/striking-distance work is optional and only when nothing above needs doing.
+3. Optional, same as query work: low click-through pages, rewrite the title (60 characters or fewer) and meta description (140-160 characters). Only when nothing above needs doing.
 4. Broken links, missing or invalid structured data, missing alt text, PageSpeed issues you can fix in your paths.
 5. AI-visibility gaps: where other sites get cited with a format this site lacks, add that format (a direct
    40-70 word answer, a short FAQ, a table) to the matching page, using only facts already on the site.
