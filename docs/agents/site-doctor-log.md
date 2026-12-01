@@ -31,3 +31,13 @@
 - Outbound links: not re-checked (no edits to those files).
 - Changes: none.
 - Ideas: add a short "kids classes by age" answer block on the timetable page if the age groups (7-12, 13+) are confirmed on-site; fix the stale listing locations; revisit the low-CTR /events.html and /studio/membership/ titles only if the owner wants CTR work.
+
+## 2026-12-01
+- Health: all 22 checks passed (12 sitemap pages, redirects, TLS, crawler files).
+- Search Console: no failures. Sitemap OK; URL Inspection of all 12 sitemap URLs PASS (indexed, robots allowed, canonical matches). Query report 2026-11-01 to 2026-11-28: 1 click, 30 impressions across 7 pages (home page 19 impressions, avg position 6.0). Query-driven changes not wanted, none made.
+- PageSpeed Insights (mobile): / perf 97, a11y 91, SEO 100; /timetable.html perf 79, a11y 94, SEO 100; /studio/membership/ perf 80, a11y 93, SEO 100.
+- AI visibility (2 themes: kids Bhangra near Seattle/Bellevue/Redmond, Bollywood classes Seattle): rhythmsofindia.com cited 2/2 (home, timetable and instructors pages for kids Bhangra; home page for Bollywood). Competitors: Rangeela Dance Company, BollyWorks, Mohini School of Dance, Chhamma Chhamma. The answer noted the timetable shows no upcoming classes (latest listed session June 2026).
+- Outbound links: not re-checked (no edits to those files).
+- Changes: none.
+- Needs a human: the timetable page shows no upcoming classes, and AI answers repeat that. If classes are running, update the timetable data (generated from data/*.json, outside the agent's paths).
+- Ideas: re-check timetable data next week; search the remaining themes (weddings/events, adult beginner).
