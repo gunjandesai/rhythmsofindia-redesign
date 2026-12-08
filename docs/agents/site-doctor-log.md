@@ -41,3 +41,13 @@
 - Changes: none.
 - Needs a human: the timetable page shows no upcoming classes, and AI answers repeat that. If classes are running, update the timetable data (generated from data/*.json, outside the agent's paths).
 - Ideas: re-check timetable data next week; search the remaining themes (weddings/events, adult beginner).
+
+## 2026-12-08
+- Health: all 22 checks passed (13/13 pages, 12 sitemap pages, 3/3 redirects, TLS, crawler files).
+- Search Console: no failures. URL Inspection of all 12 sitemap URLs PASS (indexed, robots allowed, canonical matches). Query report 2026-11-08 to 2026-12-05: 7 clicks, 361 impressions across 12 pages (home 189 impressions, avg position 9.7). Query-driven changes not wanted, none made.
+- PageSpeed Insights (mobile): / perf 94, a11y 91, SEO 100; /timetable.html perf 88, a11y 94, SEO 100; /studio/membership/ perf 90, a11y 93, SEO 100.
+- AI visibility (2 themes: adult beginner Bhangra, Bhangra near Seattle/Bellevue/Redmond): rhythmsofindia.com cited 0/2 by URL. Third-party listings (MapQuest, localgymsandfitness, Seattle Mag) cite the studio as the Seattle-area Bhangra/Giddha specialist with kids 7-12 and 13+ tracks; the adult class details are missing from those listings. Competitors: Rangeela Dance Company, Live2Dance Seattle (Bhangra-Hop, adults), Rang Rasiya (Garba, Redmond).
+- Outbound links: not re-checked (no edits to those files).
+- Changes: none.
+- Needs a human: listings still disagree on Bellevue vs Redmond for the studio address; confirm adult beginner classes exist before the site says so.
+- Ideas: if adult beginner classes run, add a short confirmed-facts line to timetable/registration; revisit weddings/events theme only if the owner confirms the studio performs.
