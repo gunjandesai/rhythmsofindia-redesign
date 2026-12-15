@@ -51,3 +51,13 @@
 - Changes: none.
 - Needs a human: listings still disagree on Bellevue vs Redmond for the studio address; confirm adult beginner classes exist before the site says so.
 - Ideas: if adult beginner classes run, add a short confirmed-facts line to timetable/registration; revisit weddings/events theme only if the owner confirms the studio performs.
+
+## 2026-12-15
+- Health: all 22 checks passed (13/13 pages, 12 sitemap pages, 3/3 redirects, TLS, crawler files).
+- Search Console: no failures. Sitemap 0 errors / 0 warnings. URL Inspection of all 12 sitemap URLs PASS (indexed, robots allowed, canonical matches). Query report 2026-11-15 to 2026-12-12: 20 clicks, 660 impressions across 12 pages (home 374 impressions, 5.3% CTR, avg position 8.8). Query-driven changes not wanted, none made.
+- PageSpeed Insights (mobile): / perf 97, a11y 91, SEO 100; /timetable.html perf 89, a11y 94, SEO 100; /studio/membership/ perf 90, a11y 93, SEO 100.
+- AI visibility (2 themes: Bollywood classes Seattle/Bellevue, Bhangra for weddings/events): rhythmsofindia.com cited 0/2. Competitors: Rangeela Dance Company, BollyWorks, Dance Tantra, Nalini Dance (Bellevue), UW Kahaani and UW Bollywood Dance Team (event hire). Wedding/event results are Zola/GigSalad vendor listings.
+- Outbound links: the sandbox proxy blocks youtube, instagram, facebook, google, forms.office.com and i.ytimg.com (connection refused, not real breakage); no 404/410 among reachable hosts (bare font preconnect hosts return 404, expected). Not re-checked via other means.
+- Changes: none.
+- Needs a human: confirm whether the studio performs at weddings/events or offers Bollywood classes before the site says so; listings still disagree on Bellevue vs Redmond.
+- Ideas: add a confirmed-facts Bollywood/events line only after owner confirmation; remaining theme to search next: adult beginner and kids; consider allowing the proxy to reach YouTube/Instagram for link checks.
