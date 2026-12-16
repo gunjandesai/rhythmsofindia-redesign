@@ -2,7 +2,10 @@
 //
 //   GSC_SERVICE_ACCOUNT_JSON='{...}' GSC_SITE=sc-domain:rhythmsofindia.com node .github/gsc-status.mjs
 //
-// Reads sitemap status (errors/warnings) and runs URL Inspection on every sitemap URL.
+// Reads property permission, sitemap status (errors/warnings/pending), and runs URL Inspection on every
+// sitemap URL AND on every other URL Google shows impressions for in the last 90 days (URLs outside the
+// sitemap). Also reports real-user Core Web Vitals from the CrUX API when a key is available (warnings only).
+// The Search Console API does not expose the Page indexing report, manual actions or security issues.
 // Prints one line per URL and a FAILURES section; exits 1 if any failure was found, 0 if clean.
 import { createSign } from 'node:crypto';
 if (!process.env.GSC_SERVICE_ACCOUNT_JSON) { console.log('## FAILURES\n- GSC_SERVICE_ACCOUNT_JSON is not set: cannot check Search Console.'); process.exit(1); }
@@ -19,22 +22,48 @@ if(!t.access_token){console.log('## FAILURES\n- Search Console token request fai
 const H={authorization:`Bearer ${t.access_token}`,'content-type':'application/json'};
 const sm=await (await fetch(`https://www.googleapis.com/webmasters/v3/sites/${encodeURIComponent(SITE)}/sitemaps`,{headers:H})).json();
 const fails=[];
+const warns=[];
+const sInfo=await (await fetch(`https://www.googleapis.com/webmasters/v3/sites/${encodeURIComponent(SITE)}`,{headers:H})).json();
+console.log('## Property\n'+SITE,'permission',sInfo.permissionLevel||JSON.stringify(sInfo.error||sInfo));
+if(!sInfo.permissionLevel||sInfo.permissionLevel==='siteUnverifiedUser')fails.push('property '+SITE+': service account has no usable permission ('+(sInfo.permissionLevel||sInfo.error?.message)+')');
 // Treat /, /index.html and a trailing slash as the same URL so only real canonical mismatches fail.
 const norm=x=>String(x||'').replace(/\/index\.html$/,'/').replace(/\/+$/,'');
 console.log('## Sitemaps');
-for(const m of sm.sitemap||[]){console.log(m.path,'errors',m.errors,'warnings',m.warnings,'lastDownloaded',m.lastDownloaded);if(Number(m.errors)||Number(m.warnings))fails.push('sitemap '+m.path+': '+m.errors+' errors, '+m.warnings+' warnings');}
+for(const m of sm.sitemap||[]){console.log(m.path,'errors',m.errors,'warnings',m.warnings,'lastDownloaded',m.lastDownloaded);if(m.isPending)warns.push('sitemap '+m.path+' is pending processing');if(Number(m.errors)||Number(m.warnings))fails.push('sitemap '+m.path+': '+m.errors+' errors, '+m.warnings+' warnings');}
 if(!sm.sitemap)fails.push('no sitemap submitted or API error: '+JSON.stringify(sm.error||sm));
 console.log('## URL inspection');
 const xml=await (await fetch('https://rhythmsofindia.com/sitemap.xml')).text();
-const urls=[...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m=>m[1]);
-for(const url of urls){
+const sitemapUrls=[...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m=>m[1]);
+// URLs Google shows in search results but that are not in the sitemap (capped to keep quota use sane).
+const end=new Date(Date.now()-2*864e5).toISOString().slice(0,10), start=new Date(Date.now()-92*864e5).toISOString().slice(0,10);
+const sa=await (await fetch(`https://www.googleapis.com/webmasters/v3/sites/${encodeURIComponent(SITE)}/searchAnalytics/query`,{method:'POST',headers:H,body:JSON.stringify({startDate:start,endDate:end,dimensions:['page'],rowLimit:100})})).json();
+if(sa.error)warns.push('searchAnalytics page list failed: '+sa.error.message);
+const known=new Set(sitemapUrls.map(norm));
+const extra=(sa.rows||[]).map(r=>r.keys[0]).filter(x=>!known.has(norm(x))).slice(0,40);
+const targets=[...sitemapUrls.map(url=>({url,inSitemap:true})),...extra.map(url=>({url,inSitemap:false}))];
+if(extra.length)console.log('Non-sitemap URLs with impressions (inspected too):',extra.length);
+for(const {url,inSitemap} of targets){
   const r=await (await fetch('https://searchconsole.googleapis.com/v1/urlInspection/index:inspect',{method:'POST',headers:H,body:JSON.stringify({inspectionUrl:url,siteUrl:SITE})})).json();
   const i=r.inspectionResult?.indexStatusResult; 
-  const bad=!i||i.verdict!=='PASS'||i.robotsTxtState!=='ALLOWED'||i.indexingState!=='INDEXING_ALLOWED'||i.pageFetchState!=='SUCCESSFUL'||norm(i.googleCanonical)!==norm(url)||['FAIL'].includes(r.inspectionResult?.richResultsResult?.verdict);
-  if(bad)fails.push(url+': '+(r.error?.message||[i?.verdict,i?.coverageState,i?.pageFetchState,'canonical '+i?.googleCanonical,'rich '+r.inspectionResult?.richResultsResult?.verdict].join(', ')));
-  console.log(url,'|',i?.verdict,'|',i?.coverageState,'|',i?.robotsTxtState,'|',i?.indexingState,'|',i?.pageFetchState,'| canon:',i?.googleCanonical, r.error?.message||'', JSON.stringify(r.inspectionResult?.richResultsResult?.verdict||''));
+  const rich=r.inspectionResult?.richResultsResult?.verdict;
+  let bad=!i||i.verdict!=='PASS'||i.robotsTxtState!=='ALLOWED'||i.indexingState!=='INDEXING_ALLOWED'||i.pageFetchState!=='SUCCESSFUL'||norm(i.googleCanonical)!==norm(url)||rich==='FAIL';
+  // Non-sitemap URLs (old WordPress paths etc.) are expected to redirect or be excluded; only flag them when Google reports a real error.
+  if(!inSitemap)bad=!i||['FAIL'].includes(i.verdict)&&!/redirect|alternate|canonical|noindex|excluded/i.test(i.coverageState||'')||rich==='FAIL'||['SOFT_404','ACCESS_DENIED','SERVER_ERROR','NOT_FOUND','ACCESS_FORBIDDEN','BLOCKED_ROBOTS_TXT','INVALID_URL'].includes(i?.pageFetchState);
+  if(bad)fails.push((inSitemap?'':'[not in sitemap] ')+url+': '+(r.error?.message||[i?.verdict,i?.coverageState,i?.pageFetchState,'canonical '+i?.googleCanonical,'rich '+rich].join(', ')));
+  for(const e of r.inspectionResult?.richResultsResult?.detectedItems||[])for(const it of e.items||[])for(const iss of it.issues||[])if(iss.severity!=='ERROR'||!inSitemap)warns.push(url+' rich result '+e.richResultType+': '+iss.severity+' '+iss.issueMessage);
+  console.log(inSitemap?'':'[extra]',url,'|',i?.verdict,'|',i?.coverageState,'|',i?.robotsTxtState,'|',i?.indexingState,'|',i?.pageFetchState,'| canon:',i?.googleCanonical, r.error?.message||'', JSON.stringify(rich||''));
+}
+// Real-user Core Web Vitals (CrUX). Needs the Chrome UX Report API enabled for the key; low-traffic origins may have no data.
+if(process.env.PAGESPEED_API_KEY){
+  console.log('## Core Web Vitals (CrUX, mobile, p75)');
+  const c=await (await fetch('https://chromeuxreport.googleapis.com/v1/records:queryRecord?key='+process.env.PAGESPEED_API_KEY,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({origin:'https://rhythmsofindia.com',formFactor:'PHONE'})})).json();
+  if(c.error)console.log('CrUX unavailable:',c.error.message);
+  else{const lim={largest_contentful_paint:2500,interaction_to_next_paint:200,cumulative_layout_shift:0.1};
+    for(const [k,v] of Object.entries(lim)){const p=Number(c.record?.metrics?.[k]?.percentiles?.p75);console.log(k,p);if(p>v)warns.push('Core Web Vitals: '+k+' p75 '+p+' exceeds good threshold '+v);}}
 }
 
 console.log('\n## FAILURES');
 console.log(fails.length?fails.map(f=>'- '+f).join('\n'):'None');
+console.log('\n## WARNINGS (do not fail the run)');
+console.log(warns.length?[...new Set(warns)].map(f=>'- '+f).join('\n'):'None');
 process.exit(fails.length?1:0);

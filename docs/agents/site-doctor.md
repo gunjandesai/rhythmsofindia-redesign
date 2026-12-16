@@ -34,7 +34,7 @@ repeat that change. Don't change a page that an earlier run changed less than 4 
 
 ### 2. Measure
 - `node .github/site-health.mjs`: availability, redirects, TLS, robots, sitemap, every sitemap page.
-- `GSC_SITE=sc-domain:rhythmsofindia.com node .github/gsc-status.mjs`: **Search Console failures** (the owner's priority): sitemap errors/warnings and URL Inspection of every sitemap URL (not indexed, blocked by robots, fetch errors, wrong canonical, failing structured data). Exit code 1 means failures; its FAILURES section lists them. If it errors on permissions, that is itself a failure: report it under "Needs a human".
+- `GSC_SITE=sc-domain:rhythmsofindia.com node .github/gsc-status.mjs`: **Search Console failures** (the owner's priority): sitemap errors/warnings and URL Inspection of every sitemap URL (not indexed, blocked by robots, fetch errors, wrong canonical, failing structured data). It also inspects non-sitemap URLs that have impressions (last 90 days) and prints a non-failing WARNINGS section (rich-result issues, real-user Core Web Vitals from CrUX). It cannot see the Page indexing report, manual actions or security issues (not in the API): remind the owner to check those in the Search Console UI. Exit code 1 means failures; its FAILURES section lists them. If it errors on permissions, that is itself a failure: report it under "Needs a human".
 - `node .github/gsc-report.mjs`: Search Console query opportunities. Low priority; the owner does not want query-driven changes. Run it for the metrics only. It skips cleanly if `GSC_SERVICE_ACCOUNT_JSON` is
   not set (set `GSC_SITE` to `sc-domain:rhythmsofindia.com`); say in the PR body when it was skipped.
 - **PageSpeed Insights** for the homepage and 2 other important pages, mobile:
