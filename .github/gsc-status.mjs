@@ -40,19 +40,30 @@ const sa=await (await fetch(`https://www.googleapis.com/webmasters/v3/sites/${en
 if(sa.error)warns.push('searchAnalytics page list failed: '+sa.error.message);
 const known=new Set(sitemapUrls.map(norm));
 const extra=(sa.rows||[]).map(r=>r.keys[0]).filter(x=>!known.has(norm(x))).slice(0,40);
-const targets=[...sitemapUrls.map(url=>({url,inSitemap:true})),...extra.map(url=>({url,inSitemap:false}))];
+// Legacy WordPress paths from server.js (LEGACY_REDIRECT_URLS) are the usual source of "failing" rows in the Page indexing
+// report. They should 301 to a live page ("Page with redirect" is expected); anything else (404, 5xx, blocked, crawled-not-indexed
+// without a redirect) is a real problem to fix.
+import { readFileSync } from 'node:fs';
+const srv=readFileSync(new URL('../server.js',import.meta.url),'utf8');
+const legacyBlock=(srv.match(/LEGACY_REDIRECT_URLS\s*=\s*\[([\s\S]*?)\];/)||[])[1]||'';
+const legacy=[...legacyBlock.matchAll(/'(\/[^']*)'/g)].map(m=>'https://rhythmsofindia.com'+m[1]).filter(x=>!known.has(norm(x)));
+const targets=[...sitemapUrls.map(url=>({url,inSitemap:true})),...extra.map(url=>({url,inSitemap:false})),...legacy.filter(x=>!extra.includes(x)).map(url=>({url,inSitemap:false,legacy:true}))];
+let legacyRedirect=0;
 if(extra.length)console.log('Non-sitemap URLs with impressions (inspected too):',extra.length);
-for(const {url,inSitemap} of targets){
+for(const {url,inSitemap,legacy:isLegacy} of targets){
   const r=await (await fetch('https://searchconsole.googleapis.com/v1/urlInspection/index:inspect',{method:'POST',headers:H,body:JSON.stringify({inspectionUrl:url,siteUrl:SITE})})).json();
   const i=r.inspectionResult?.indexStatusResult; 
   const rich=r.inspectionResult?.richResultsResult?.verdict;
   let bad=!i||i.verdict!=='PASS'||i.robotsTxtState!=='ALLOWED'||i.indexingState!=='INDEXING_ALLOWED'||i.pageFetchState!=='SUCCESSFUL'||norm(i.googleCanonical)!==norm(url)||rich==='FAIL';
   // Non-sitemap URLs (old WordPress paths etc.) are expected to redirect or be excluded; only flag them when Google reports a real error.
   if(!inSitemap)bad=!i||['FAIL'].includes(i.verdict)&&!/redirect|alternate|canonical|noindex|excluded/i.test(i.coverageState||'')||rich==='FAIL'||['SOFT_404','ACCESS_DENIED','SERVER_ERROR','NOT_FOUND','ACCESS_FORBIDDEN','BLOCKED_ROBOTS_TXT','INVALID_URL'].includes(i?.pageFetchState);
-  if(bad)fails.push((inSitemap?'':'[not in sitemap] ')+url+': '+(r.error?.message||[i?.verdict,i?.coverageState,i?.pageFetchState,'canonical '+i?.googleCanonical,'rich '+rich].join(', ')));
+  if(isLegacy&&/redirect/i.test(i?.coverageState||'')){legacyRedirect++;}
+  else if(isLegacy&&i){const live=await fetch(url,{redirect:'manual'});if(live.status!==301)bad=true;else if(i.verdict==='PASS'||/not found|404|soft/i.test(i.coverageState||'')||['NOT_FOUND','SOFT_404','SERVER_ERROR'].includes(i.pageFetchState))bad=bad||/not found|404|soft|error/i.test(i.coverageState+' '+i.pageFetchState);else bad=false;}
+  if(bad)fails.push((inSitemap?'':isLegacy?'[legacy] ':'[not in sitemap] ')+url+': '+(r.error?.message||[i?.verdict,i?.coverageState,i?.pageFetchState,'canonical '+i?.googleCanonical,'rich '+rich].join(', ')));
   for(const e of r.inspectionResult?.richResultsResult?.detectedItems||[])for(const it of e.items||[])for(const iss of it.issues||[])if(iss.severity!=='ERROR'||!inSitemap)warns.push(url+' rich result '+e.richResultType+': '+iss.severity+' '+iss.issueMessage);
-  console.log(inSitemap?'':'[extra]',url,'|',i?.verdict,'|',i?.coverageState,'|',i?.robotsTxtState,'|',i?.indexingState,'|',i?.pageFetchState,'| canon:',i?.googleCanonical, r.error?.message||'', JSON.stringify(rich||''));
+  console.log(inSitemap?'':isLegacy?'[legacy]':'[extra]',url,'|',i?.verdict,'|',i?.coverageState,'|',i?.robotsTxtState,'|',i?.indexingState,'|',i?.pageFetchState,'| canon:',i?.googleCanonical, r.error?.message||'', JSON.stringify(rich||''));
 }
+console.log('Legacy URLs reported by Google as "Page with redirect" (expected, fine):',legacyRedirect,'of',legacy.length);
 // Real-user Core Web Vitals (CrUX). Needs the Chrome UX Report API enabled for the key; low-traffic origins may have no data.
 if(process.env.PAGESPEED_API_KEY){
   console.log('## Core Web Vitals (CrUX, mobile, p75)');

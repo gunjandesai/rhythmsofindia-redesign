@@ -46,6 +46,19 @@ repeat that change. Don't change a page that an earlier run changed less than 4 
 - **Broken outbound links** in the files you're allowed to edit: check each external URL with
   `curl -s -o /dev/null -w "%{http_code}" -L --max-time 15`. 404/410 and DNS failures are broken; ignore 403/429.
 
+### 2b. Search Console: check everything, every run (owner requirement)
+Search Console health is the owner's top priority and **must be checked in full on every scheduled run**, never skipped or
+sampled, even when other checks pass. The owner reports that most pages in the Page indexing report are failing, so:
+- Run `gsc-status.mjs` in full (sitemap URLs, non-sitemap URLs with impressions, the legacy WordPress URLs from `server.js`).
+  The API cannot read the Page indexing report itself, so every run's PR body must say so and list under "Needs a human":
+  "Open Search Console > Pages and paste the reasons and counts (e.g. Page with redirect, Not found 404, Crawled - currently
+  not indexed)". Use any such list found in a PR comment or the log as extra URLs to check with `curl -sI` and URL Inspection.
+- Treat every non-PASS result as a problem to **diagnose and fix in the same run** when it is inside the allowed paths (canonical,
+  meta robots, internal links, sitemap entries, structured data). "Page with redirect" for a legacy URL that correctly 301s to a
+  live page is expected: not a failure, and do not add Disallow rules. Anything outside the allowed paths (`server.js`
+  redirects, `robots.txt`, `web.config`) goes under "Needs a human" with the exact change proposed.
+- Say which fixes need a Google recrawl to confirm, and carry unresolved items forward in the log until they clear.
+
 ### 3. Decide
 Rank candidate changes by expected impact on real visitors, highest first:
 1. Anything failing in site-health (if it's outside your paths, it goes under "Needs a human").
