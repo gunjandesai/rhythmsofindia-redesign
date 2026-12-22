@@ -61,3 +61,13 @@
 - Changes: none.
 - Needs a human: confirm whether the studio performs at weddings/events or offers Bollywood classes before the site says so; listings still disagree on Bellevue vs Redmond.
 - Ideas: add a confirmed-facts Bollywood/events line only after owner confirmation; remaining theme to search next: adult beginner and kids; consider allowing the proxy to reach YouTube/Instagram for link checks.
+
+## 2026-12-22
+- Health: all 22 checks passed (13/13 pages, 12 sitemap pages, 3/3 redirects, TLS, crawler files).
+- Search Console: no failures, no warnings. URL Inspection of all sitemap URLs PASS; legacy WordPress URLs: 14 of 33 report "Page with redirect" (expected), the rest unknown to Google (fine). CrUX unavailable (not enough traffic). Query report 2026-11-22 to 2026-12-19: 31 clicks, 915 impressions across 12 pages (home 542 impressions, 5.5% CTR, avg position 8.6). Query-driven changes not wanted, none made.
+- PageSpeed Insights (mobile): / perf 95, a11y 91, SEO 100; /timetable.html perf 87, a11y 94, SEO 100; /studio/membership/ perf 90, a11y 93, SEO 100.
+- AI visibility (2 themes: kids Bhangra near Seattle/Bellevue/Redmond, adult beginner Bhangra Seattle): rhythmsofindia.com cited 0/2 by URL. Third-party listings (MapQuest, localgymsandfitness) cite the studio for kids 7-12 / 13+ and adults. Competitors: Rangeela Dance Company, Live2Dance Seattle, CoffeeDance (K-pop, not a match).
+- Outbound links: not re-checked (no edits to those files).
+- Changes: none.
+- Needs a human: open Search Console > Pages and paste the reasons and counts (e.g. Page with redirect, Not found 404, Crawled - currently not indexed); also check Manual actions and Security issues in the UI (not in the API). Listings still disagree on Bellevue vs Redmond.
+- Ideas: add a confirmed-facts adult-beginner line to timetable/registration if the owner confirms; revisit when the Page indexing reasons are provided.
