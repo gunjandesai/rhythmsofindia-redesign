@@ -38,6 +38,10 @@ jobs:
       - name: Rebuild timetable and class event markup
         run: npm run build:timetable
 
+      # Admin edits commit only data/*.json, so rebuild the events page from it.
+      - name: Rebuild events page
+        run: npm run build:events
+
       - name: Azure Login
         uses: azure/login@v2
         with:

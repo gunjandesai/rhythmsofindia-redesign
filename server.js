@@ -5,6 +5,7 @@ const path = require('path');
 const fs = require('fs');
 const { execSync } = require('child_process');
 const { EmailClient } = require('@azure/communication-email');
+const contentStore = require('./content-store');
 const app = express();
 const PORT = process.env.PORT || 8080;
 
@@ -146,118 +147,161 @@ function rebuildTimetable() {
   execSync('node scripts/build-timetable-html.js', { cwd: __dirname, stdio: 'pipe' });
 }
 
-// ── Events API ────────────────────────────────────────────────────────
-const EVENTS_JSON = path.join(__dirname, 'data', 'events.json');
+// ── Admin content API (events + timetable) ────────────────────────────
+// Lists are saved to GitHub by content-store.js, then the page is rebuilt.
+const EVENTS_FILE = 'data/events.json';
+const TIMETABLE_FILE = 'data/timetable.json';
 
-app.get('/api/admin/events', requireAuth, (req, res) => {
-  const events = JSON.parse(fs.readFileSync(EVENTS_JSON, 'utf-8'));
-  res.json({ success: true, events });
-});
+const { ContentError } = contentStore;
 
-app.post('/api/admin/events', requireAuth, (req, res) => {
-  const { date, location, title, description } = req.body;
-  if (!date || !location || !title || !description) {
-    return res.status(400).json({ success: false, message: 'All fields are required.' });
-  }
-  const events = JSON.parse(fs.readFileSync(EVENTS_JSON, 'utf-8'));
-  events.push({ date, location, title, description, source: null, sourceName: null, fbPostId: null });
-  // Sort by date descending
-  events.sort((a, b) => b.date.localeCompare(a.date));
-  fs.writeFileSync(EVENTS_JSON, JSON.stringify(events, null, 2), 'utf-8');
-  rebuildEvents();
-  notifyIndexNow(['/events.html']);
-  res.json({ success: true, message: 'Event added and page rebuilt.' });
-});
-
-app.put('/api/admin/events/:index', requireAuth, (req, res) => {
-  const idx = parseInt(req.params.index, 10);
-  const events = JSON.parse(fs.readFileSync(EVENTS_JSON, 'utf-8'));
-  if (isNaN(idx) || idx < 0 || idx >= events.length) {
-    return res.status(400).json({ success: false, message: 'Invalid index.' });
-  }
-  const { date, location, title, description } = req.body;
-  if (!date || !location || !title || !description) {
-    return res.status(400).json({ success: false, message: 'All fields are required.' });
-  }
-  events[idx] = { ...events[idx], date, location, title, description };
-  events.sort((a, b) => b.date.localeCompare(a.date));
-  fs.writeFileSync(EVENTS_JSON, JSON.stringify(events, null, 2), 'utf-8');
-  rebuildEvents();
-  notifyIndexNow(['/events.html']);
-  res.json({ success: true, message: 'Event updated and page rebuilt.' });
-});
-
-app.delete('/api/admin/events/:index', requireAuth, (req, res) => {
-  const idx = parseInt(req.params.index, 10);
-  const events = JSON.parse(fs.readFileSync(EVENTS_JSON, 'utf-8'));
-  if (isNaN(idx) || idx < 0 || idx >= events.length) {
-    return res.status(400).json({ success: false, message: 'Invalid index.' });
-  }
-  events.splice(idx, 1);
-  fs.writeFileSync(EVENTS_JSON, JSON.stringify(events, null, 2), 'utf-8');
-  rebuildEvents();
-  notifyIndexNow(['/events.html']);
-  res.json({ success: true, message: 'Event deleted and page rebuilt.' });
-});
-
-// ── Timetable API ─────────────────────────────────────────────────────
-const TIMETABLE_JSON = path.join(__dirname, 'data', 'timetable.json');
-
-app.get('/api/admin/timetable', requireAuth, (req, res) => {
-  const classes = JSON.parse(fs.readFileSync(TIMETABLE_JSON, 'utf-8'));
-  res.json({ success: true, classes });
-});
-
-app.post('/api/admin/timetable', requireAuth, (req, res) => {
-  const entries = req.body;
-  // Support both single object and array of objects
-  const items = Array.isArray(entries) ? entries : [entries];
-  const classes = JSON.parse(fs.readFileSync(TIMETABLE_JSON, 'utf-8'));
-  for (const item of items) {
-    const { date, class: className, location, instructors } = item;
-    if (!date || !className || !location || !instructors) {
-      return res.status(400).json({ success: false, message: 'All fields (date, class, location, instructors) are required.' });
+function handleAdmin(fn) {
+  return async (req, res) => {
+    try {
+      await fn(req, res);
+    } catch (err) {
+      if (!(err instanceof ContentError)) console.error('Admin request failed:', err);
+      res.status(err.status || 500).json({
+        success: false,
+        message: err instanceof ContentError ? err.message : 'Something went wrong. Please try again.'
+      });
     }
-    classes.push({ date, class: className, location, instructors });
-  }
-  // Sort by date descending
-  classes.sort((a, b) => b.date.localeCompare(a.date));
-  fs.writeFileSync(TIMETABLE_JSON, JSON.stringify(classes, null, 2), 'utf-8');
-  rebuildTimetable();
-  notifyIndexNow(['/timetable.html']);
-  res.json({ success: true, message: `${items.length} class(es) added and page rebuilt.` });
-});
+  };
+}
 
-app.put('/api/admin/timetable/:index', requireAuth, (req, res) => {
-  const idx = parseInt(req.params.index, 10);
-  const classes = JSON.parse(fs.readFileSync(TIMETABLE_JSON, 'utf-8'));
-  if (isNaN(idx) || idx < 0 || idx >= classes.length) {
-    return res.status(400).json({ success: false, message: 'Invalid index.' });
+function requireFields(item, fields) {
+  if (!item || fields.some(f => typeof item[f] !== 'string' || !item[f].trim())) {
+    throw new ContentError(400, `All fields (${fields.join(', ')}) are required.`);
   }
-  const { date, class: className, location, instructors } = req.body;
-  if (!date || !className || !location || !instructors) {
-    return res.status(400).json({ success: false, message: 'All fields are required.' });
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(item.date)) {
+    throw new ContentError(400, 'Date must be in YYYY-MM-DD format.');
   }
-  classes[idx] = { date, class: className, location, instructors };
-  classes.sort((a, b) => b.date.localeCompare(a.date));
-  fs.writeFileSync(TIMETABLE_JSON, JSON.stringify(classes, null, 2), 'utf-8');
-  rebuildTimetable();
-  notifyIndexNow(['/timetable.html']);
-  res.json({ success: true, message: 'Class updated and page rebuilt.' });
-});
+  return Object.fromEntries(fields.map(f => [f, item[f]]));
+}
 
-app.delete('/api/admin/timetable/:index', requireAuth, (req, res) => {
-  const idx = parseInt(req.params.index, 10);
-  const classes = JSON.parse(fs.readFileSync(TIMETABLE_JSON, 'utf-8'));
-  if (isNaN(idx) || idx < 0 || idx >= classes.length) {
-    return res.status(400).json({ success: false, message: 'Invalid index.' });
+function checkIndex(param, items) {
+  const idx = Number(param);
+  if (!Number.isInteger(idx) || idx < 0 || idx >= items.length) {
+    throw new ContentError(400, 'Invalid index.');
   }
-  classes.splice(idx, 1);
-  fs.writeFileSync(TIMETABLE_JSON, JSON.stringify(classes, null, 2), 'utf-8');
+  return idx;
+}
+
+// Edits and deletes go by row number, so the page must say which version of
+// the list it was showing.
+function listVersion(req) {
+  const version = req.headers['x-content-version'];
+  if (!version) throw new ContentError(409, 'Refresh the page and try again.');
+  return version;
+}
+
+function savedMessage(text) {
+  return contentStore.isRemote()
+    ? text
+    : `${text} Warning: saved on this server only, and the next deploy will remove it (GITHUB_CONTENT_TOKEN is not set).`;
+}
+
+const EVENT_FIELDS = ['date', 'location', 'title', 'description'];
+
+async function saveEvents(options) {
+  await contentStore.update(EVENTS_FILE, options);
+  rebuildEvents();
+  notifyIndexNow(['/events.html']);
+}
+
+app.get('/api/admin/events', requireAuth, handleAdmin(async (req, res) => {
+  const { items, version } = await contentStore.read(EVENTS_FILE);
+  res.json({ success: true, events: items, version });
+}));
+
+app.post('/api/admin/events', requireAuth, handleAdmin(async (req, res) => {
+  const event = requireFields(req.body, EVENT_FIELDS);
+  await saveEvents({
+    message: 'Admin: add event',
+    change: events => { events.push({ ...event, source: null, sourceName: null, fbPostId: null }); }
+  });
+  res.json({ success: true, message: savedMessage('Event added.') });
+}));
+
+app.put('/api/admin/events/:index', requireAuth, handleAdmin(async (req, res) => {
+  const event = requireFields(req.body, EVENT_FIELDS);
+  await saveEvents({
+    expectedVersion: listVersion(req),
+    message: 'Admin: update event',
+    change: events => {
+      const idx = checkIndex(req.params.index, events);
+      events[idx] = { ...events[idx], ...event };
+    }
+  });
+  res.json({ success: true, message: savedMessage('Event updated.') });
+}));
+
+app.delete('/api/admin/events/:index', requireAuth, handleAdmin(async (req, res) => {
+  await saveEvents({
+    expectedVersion: listVersion(req),
+    message: 'Admin: delete event',
+    change: events => { events.splice(checkIndex(req.params.index, events), 1); }
+  });
+  res.json({ success: true, message: savedMessage('Event deleted.') });
+}));
+
+const CLASS_FIELDS = ['date', 'class', 'location', 'instructors'];
+
+async function saveTimetable(options) {
+  await contentStore.update(TIMETABLE_FILE, options);
   rebuildTimetable();
   notifyIndexNow(['/timetable.html']);
-  res.json({ success: true, message: 'Class deleted and page rebuilt.' });
-});
+}
+
+app.get('/api/admin/timetable', requireAuth, handleAdmin(async (req, res) => {
+  const { items, version } = await contentStore.read(TIMETABLE_FILE);
+  res.json({ success: true, classes: items, version });
+}));
+
+app.post('/api/admin/timetable', requireAuth, handleAdmin(async (req, res) => {
+  // Support both single object and array of objects
+  const added = (Array.isArray(req.body) ? req.body : [req.body]).map(c => requireFields(c, CLASS_FIELDS));
+  if (!added.length) throw new ContentError(400, 'No classes to add.');
+  await saveTimetable({
+    message: `Admin: add ${added.length} class(es)`,
+    change: classes => { classes.push(...added); }
+  });
+  res.json({ success: true, message: savedMessage(`${added.length} class(es) added.`) });
+}));
+
+app.put('/api/admin/timetable/:index', requireAuth, handleAdmin(async (req, res) => {
+  const updated = requireFields(req.body, CLASS_FIELDS);
+  await saveTimetable({
+    expectedVersion: listVersion(req),
+    message: 'Admin: update class',
+    change: classes => { classes[checkIndex(req.params.index, classes)] = updated; }
+  });
+  res.json({ success: true, message: savedMessage('Class updated.') });
+}));
+
+app.delete('/api/admin/timetable/:index', requireAuth, handleAdmin(async (req, res) => {
+  await saveTimetable({
+    expectedVersion: listVersion(req),
+    message: 'Admin: delete class',
+    change: classes => { classes.splice(checkIndex(req.params.index, classes), 1); }
+  });
+  res.json({ success: true, message: savedMessage('Class deleted.') });
+}));
+
+// At startup, pick up any admin edits newer than the deployed files.
+async function refreshContent() {
+  if (!contentStore.isRemote()) {
+    console.warn('GITHUB_CONTENT_TOKEN is not set: admin edits will be lost on the next deploy.');
+    return;
+  }
+  for (const [file, rebuild] of [[EVENTS_FILE, rebuildEvents], [TIMETABLE_FILE, rebuildTimetable]]) {
+    try {
+      await contentStore.pull(file);
+      rebuild();
+    } catch (err) {
+      console.error(`Could not refresh ${file} from GitHub; using the deployed copy:`, err.message);
+    }
+  }
+}
 
 // ── SEO: resubmit legacy redirect + live URLs to IndexNow ─────────────
 // Nudges Bing and other IndexNow search engines to recrawl retired
@@ -527,4 +571,5 @@ app.get('*', (req, res) => {
 
 app.listen(PORT, () => {
     console.log(`Rhythms of India running on port ${PORT}`);
+    refreshContent();
 });
