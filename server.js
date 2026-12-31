@@ -102,6 +102,8 @@ async function notifyIndexNow(urlPaths) {
 // their index. Hack-probe paths (/wp-login.php, /xmlrpc.php, etc.) are
 // intentionally excluded — they should stay 404.
 const LEGACY_REDIRECT_URLS = [
+  // Old WordPress home page → homepage
+  '/home/',
   // Retired tag archives → homepage / timetable
   '/tag/performance/', '/tag/dance/', '/tag/redmond/', '/tag/washington/',
   '/tag/heritage/', '/tag/india/', '/tag/bhangra/',
@@ -443,6 +445,8 @@ app.use((req, res, next) => {
 
   // Specific legacy paths with a best-match live equivalent (checked first).
   const legacyRedirects = {
+    '/home/': '/',
+    '/home': '/',
     '/class/performance-at-benaroya-hall/': '/events.html',
     '/class/performance-at-benaroya-hall': '/events.html',
     '/tag/bhangra/': '/timetable.html',
