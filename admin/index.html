@@ -320,8 +320,9 @@
             return { 'Content-Type': 'application/json', 'X-Admin-Token': token };
         }
 
-        async function api(method, path, body) {
+        async function api(method, path, body, version) {
             const opts = { method, headers: headers() };
+            if (version) opts.headers['X-Content-Version'] = version;
             if (body) opts.body = JSON.stringify(body);
             const res = await fetch(API + path, opts);
             const data = await res.json();
@@ -333,7 +334,8 @@
             const t = document.getElementById('toast');
             t.textContent = msg;
             t.className = 'toast show ' + type;
-            setTimeout(() => t.className = 'toast', 3000);
+            clearTimeout(showToast.timer);
+            showToast.timer = setTimeout(() => t.className = 'toast', Math.max(3000, msg.length * 70));
         }
 
         function formatDateDisplay(dateStr) {
@@ -435,11 +437,13 @@
 
         // ── Events ──
         let allEvents = []; // store loaded events for edit access
+        let eventsVersion = ''; // which version of the list is on screen
 
         async function loadEvents() {
             try {
                 const data = await api('GET', '/events');
                 allEvents = data.events;
+                eventsVersion = data.version;
                 const tbody = document.querySelector('#eventsTable tbody');
                 tbody.innerHTML = data.events.map((ev, i) => `
                     <tr>
@@ -473,14 +477,14 @@
             e.preventDefault();
             const idx = document.getElementById('editEventIndex').value;
             try {
-                await api('PUT', '/events/' + idx, {
+                const saved = await api('PUT', '/events/' + idx, {
                     date: document.getElementById('editEventDate').value,
                     location: document.getElementById('editEventLocation').value,
                     title: document.getElementById('editEventTitle').value,
                     description: document.getElementById('editEventDescription').value
-                });
+                }, eventsVersion);
                 closeModal('editEventModal');
-                showToast('Event updated!');
+                showToast(saved.message);
                 loadEvents();
             } catch (err) {
                 showToast(err.message, 'error');
@@ -490,8 +494,8 @@
         window.deleteEvent = async function(idx) {
             if (!confirm('Delete this event? This will also update the public events page.')) return;
             try {
-                await api('DELETE', '/events/' + idx);
-                showToast('Event deleted!');
+                const saved = await api('DELETE', '/events/' + idx, null, eventsVersion);
+                showToast(saved.message);
                 loadEvents();
             } catch (err) {
                 showToast(err.message, 'error');
@@ -503,13 +507,13 @@
             const btn = document.getElementById('btnAddEvent');
             btn.disabled = true;
             try {
-                await api('POST', '/events', {
+                const saved = await api('POST', '/events', {
                     date: document.getElementById('eventDate').value,
                     location: document.getElementById('eventLocation').value,
                     title: document.getElementById('eventTitle').value,
                     description: document.getElementById('eventDescription').value
                 });
-                showToast('Event added!');
+                showToast(saved.message);
                 document.getElementById('eventForm').reset();
                 loadEvents();
             } catch (err) {
@@ -520,11 +524,13 @@
 
         // ── Timetable ──
         let allClasses = []; // store loaded classes for edit access
+        let classesVersion = ''; // which version of the list is on screen
 
         async function loadTimetable() {
             try {
                 const data = await api('GET', '/timetable');
                 allClasses = data.classes;
+                classesVersion = data.version;
                 const tbody = document.querySelector('#timetableTable tbody');
                 tbody.innerHTML = data.classes.map((cls, i) => `
                     <tr>
@@ -558,14 +564,14 @@
             e.preventDefault();
             const idx = document.getElementById('editClassIndex').value;
             try {
-                await api('PUT', '/timetable/' + idx, {
+                const saved = await api('PUT', '/timetable/' + idx, {
                     date: document.getElementById('editClassDate').value,
                     class: document.getElementById('editClassName').value,
                     location: document.getElementById('editClassLocation').value,
                     instructors: document.getElementById('editClassInstructors').value
-                });
+                }, classesVersion);
                 closeModal('editClassModal');
-                showToast('Class updated!');
+                showToast(saved.message);
                 loadTimetable();
             } catch (err) {
                 showToast(err.message, 'error');
@@ -575,8 +581,8 @@
         window.deleteClass = async function(idx) {
             if (!confirm('Delete this class? This will also update the public timetable page.')) return;
             try {
-                await api('DELETE', '/timetable/' + idx);
-                showToast('Class deleted!');
+                const saved = await api('DELETE', '/timetable/' + idx, null, classesVersion);
+                showToast(saved.message);
                 loadTimetable();
             } catch (err) {
                 showToast(err.message, 'error');
@@ -608,8 +614,8 @@
             }
 
             try {
-                await api('POST', '/timetable', items);
-                showToast(`${items.length} class(es) added!`);
+                const saved = await api('POST', '/timetable', items);
+                showToast(saved.message);
                 document.getElementById('timetableForm').reset();
                 document.getElementById('classLocation').value = 'Redmond';
                 document.getElementById('classInstructors').value = 'Avani Desai, Shub C. Kaur';
