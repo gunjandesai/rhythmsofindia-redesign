@@ -81,3 +81,12 @@
 - Changes: none.
 - Needs a human: open Search Console > Pages and paste the reasons and counts; check Manual actions and Security issues in the UI (not in the API). Listings still disagree on Bellevue vs Redmond. Confirm whether the studio performs at weddings/events before the site says so.
 - Ideas: add a confirmed-facts adult-beginner or events line only after owner confirmation; revisit when Page indexing reasons are provided.
+
+## 2026-12-31 (follow-up: Search Console Not found (404))
+- Owner reported Search Console > Page indexing > Not found (404): validation failed on 2026-12-25 for 1 URL, `https://www.rhythmsofindia.com/home/` (started 2026-12-08).
+- Diagnosis: www 301s to `https://rhythmsofindia.com/home/`, which returns 404. `/home/` is an old WordPress home path and is not in the legacy redirect rules or `LEGACY_REDIRECT_URLS` in `server.js`, so `gsc-status.mjs` never inspected it.
+- Needs a human (`server.js` is outside the agent's paths): in the legacy redirect middleware add
+  `if (p === '/home/' || p === '/home') { return res.redirect(301, '/'); }`
+  and add `'/home/'` to `LEGACY_REDIRECT_URLS` so IndexNow resubmits it. After deploy, click "Start new validation" on the Not found (404) report; Google recrawl needed to confirm.
+- Carry forward until the 404 group clears. Ask the owner for example URLs from any other failing Page indexing groups.
+- Ideas: add `/home/` to the URLs `gsc-status.mjs` checks (outside agent paths, `.github/`).
